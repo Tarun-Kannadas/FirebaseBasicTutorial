@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SignUp</title>
+</head>
+<body>
+
+    <div style="text-align: center; ">
+        <form id="signup-form" action="">
+            <h2>SignUp Page</h2>
+            <label for="">Username: </label>
+            <input type="text" placeholder="Enter your Name" id="name">
+            <br><br>
+            <label for="">Email: </label>
+            <input type="email" placeholder="Enter your Email" id="email">
+            <br><br>
+            <label for="">Phone Number: </label>
+            <input type="number" placeholder="Enter your Number" id="number">
+            <br><br>
+            <label for="">Password: </label>
+            <input type="password" placeholder="Enter your Password" id="password" autocomplete="off">
+            <br><br>
+            <a href="./login.html">Already have an Account?</a>
+            <button type="submit" id="btn-submit">
+                Submit
+            </button>
+            <p id="message"></p>
+        </form>
+    </div>
+
+    <script type="module">
+
+        import { auth, db } from "./firebase-config.js"
+        import { createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/12.12.0/firebase-auth.js"
+        import { ref, set } from "https://www.gstatic.com/firebasejs/12.12.0/firebase-database.js"
+
+        document.getElementById("signup-form").addEventListener('submit', async(e) => {
+            e.preventDefault()
+
+            const name = document.getElementById('name').value
+            const email = document.getElementById('email').value
+            const number = document.getElementById('number').value
+            const password = document.getElementById('password').value
+            const msg = document.getElementById('message')
+
+            if(number.length > 10 || number.length < 10)
+            {
+                msg.style.color = "red"
+                msg.textContent = "Number should contain 10 Digits"
+                setTimeout(() => {msg.textContent = ""}, 1000)
+                return
+            }
+
+            try
+            {
+                const UserCreds = await createUserWithEmailAndPassword(auth, email, password)
+                const Users = UserCreds.user
+                const userDB = ref(db, "users/" + Users.uid)
+
+                await set(userDB ,{
+                    name: name,
+                    email: email,
+                    number: number
+                })
+
+                msg.style.color = "green"
+                msg.textContent = "Success! Redirecting to Login..."
+
+                setTimeout(() => { window.location.href = "./login.html" }, 1500)
+            }
+            catch(error)
+            {
+                msg.style.color = "red"
+                msg.textContent = error.message
+            }
+        })
+
+    </script>
+    
+</body>
+</html>

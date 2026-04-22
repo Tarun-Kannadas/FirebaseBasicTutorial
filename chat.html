@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Real-Time Chat</title>
+    <style>
+        #chat-box {
+            border: 1px solid #ccc;
+            height: 300px;
+            width: 400px;
+            overflow-y: scroll;
+            padding: 10px;
+            margin-bottom: 10px;
+            background-color: #f9f9f9;
+        }
+        .message { margin: 5px 0; }
+    </style>
+</head>
+<body>
+
+    <div id="login-section">
+        <h2>Login to Chat</h2>
+        <input type="email" id="email" placeholder="Email">
+        <input type="password" id="password" placeholder="Password">
+        <button id="login-btn">Login</button>
+        <p id="error-msg" style="color: red;"></p>
+    </div>
+
+    <div id="chat-section" style="display: none;">
+        <h2>Global Chat</h2>
+        <p>Logged in as: <strong id="current-user"></strong></p>
+        
+        <div id="chat-box"></div>
+
+        <input type="text" id="msg-input" placeholder="Type your message..." style="width: 300px;">
+        <button id="send-btn">Send</button>
+        <br><br>
+        <button id="logout-btn">Logout</button>
+    </div>
+
+    <script type="module">
+        import { auth, db } from "./firebase-config.js";
+        import { signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.12.0/firebase-auth.js";
+        import { ref, push, onChildAdded } from "https://www.gstatic.com/firebasejs/12.12.0/firebase-database.js";
+
+        let currentUser = null;
+        let isChatLoaded = false;
+
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                currentUser = user;
+                document.getElementById('login-section').style.display = "none";
+                document.getElementById('chat-section').style.display = "block";
+                document.getElementById('current-user').textContent = user.email;
+                
+                loadChatMessages();
+            } else {
+                currentUser = null;
+                document.getElementById('login-section').style.display = "block";
+                document.getElementById('chat-section').style.display = "none";
+            }
+        });
+
+        document.getElementById('login-btn').addEventListener('click', async () => {
+            const e = document.getElementById('email').value;
+            const p = document.getElementById('password').value;
+            try {
+                await signInWithEmailAndPassword(auth, e, p);
+            } catch (error) {
+                document.getElementById('error-msg').textContent = error.message;
+            }
+        });
+
+        document.getElementById('logout-btn').addEventListener('click', () => signOut(auth));
+
+
+        document.getElementById('send-btn').addEventListener('click', () => {
+            const messageText = document.getElementById('msg-input').value;
+            
+            if (messageText.trim() === "") return; 
+
+            console.log("Checking Sender:", currentUser.email);
+            console.log("Checking Text:", messageText);
+
+            const messagesRef = ref(db, 'messages');
+            
+            push(messagesRef, {
+                sender: currentUser.email || currentUser.phoneNumber || "Unknown",
+                text: messageText,
+                timestamp: Date.now()
+            });
+
+            document.getElementById('msg-input').value = ""; 
+        });
+
+        function loadChatMessages() {
+            if (isChatLoaded) return;
+            isChatLoaded = true;
+
+            const messagesRef = ref(db, 'messages');
+
+            onChildAdded(messagesRef, (snapshot) => {
+                const messageData = snapshot.val();
+                const chatBox = document.getElementById('chat-box');
+
+                chatBox.innerHTML += `
+                    <div class="message">
+                        <strong>${messageData.sender}:</strong> ${messageData.text}
+                    </div>
+                `;
+
+                chatBox.scrollTop = chatBox.scrollHeight;
+            });
+        }
+    </script>
+</body>
+</html>

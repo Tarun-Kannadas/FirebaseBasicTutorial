@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login</title>
+</head>
+<body>
+
+    <div style="text-align: center; ">
+        <form id="email-login" action="">
+            <h1>LOGIN PAGE</h1>
+            <h2>Email Authentication</h2>
+            <label for="">Email: </label>
+            <input type="email" placeholder="Enter your Email" id="email" required>
+            <br><br>
+            <label for="">Password: </label>
+            <input type="password" placeholder="Enter your Password" id="password" required>
+            <br><br>
+            <a href="./forgotpassword.html">Forgot Password</a>
+            <br><br>
+            <a href="./signup.html">Don't have an Account?</a>
+            <button type="submit" id="btn-submit">
+                Submit
+            </button>
+            <hr/>
+                <div style="margin-top: 20px;">
+                    <button id="google-login" type="button" style="background-color: #df4b3b; color: white; padding: 10px; border: none; cursor: pointer; margin-bottom: 10px;">
+                        Sign in with Google
+                    </button>
+                    <br>
+                <button id="facebook-login" type="button" style="background-color: #3b5998; color: white; padding: 10px; border: none; cursor: pointer;">
+                    Sign in with Facebook
+                </button>
+            </div>
+            <p id="message1"></p>
+            <br>
+        </form>
+        <hr/>
+        <form id="phone-login">
+            <h2>Mobile Number Authentication</h2>
+            <label for="">Phone Number: </label>
+            <input type="text" placeholder="+91XXXXXXXXXX" id="number">
+            <br>
+            <div id="recaptcha-container" style="text-align: center; display: flex; justify-content: center;"></div>
+            <br><button id="request-otp" onclick="requestOTP()" type="button">Request OTP</button>
+            <br><br>
+            <label for="">OTP: </label>
+            <input type="password" placeholder="Enter the OTP" id="otp"><br><br>
+            <button id="verify" onclick="verifyOTP()" type="button">Verify OTP</button>
+            <p id="message2"></p>
+        </form>
+    </div>
+
+    <script type="module">
+        import { auth, db } from "./firebase-config.js"
+        import { 
+            RecaptchaVerifier ,
+            signInWithEmailAndPassword, 
+            signInWithPhoneNumber,
+            GoogleAuthProvider,
+            FacebookAuthProvider,
+            signInWithPopup
+        } from "https://www.gstatic.com/firebasejs/12.12.0/firebase-auth.js"
+
+        const captchaContainer = document.getElementById('recaptcha-container')
+
+        const googleProvider = new GoogleAuthProvider
+        const facebookProvider = new FacebookAuthProvider
+
+        async function handleSocialLogin(provider){
+            try {
+                const result = await signInWithPopup(auth, provider)
+                const user = result.user
+
+                const userRef = ref(db, "users/"+ user.uid)
+                const snapShot = await get(userRef)
+
+                if(!snapShot.exists()){
+                    await set(userRef, {
+                        name: user.displayname || "Social User",
+                        email: user.email,
+                        number: user.number || "Not Provided"
+                    })
+                }
+
+                alert("Login Successfull!")
+                window.location.href = "./home.html"
+            } catch (e) {
+                console.error("Auth Error: ", e)
+            }
+        }
+    
+        window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
+            size: "normal",
+            callback: (response) => {
+                console.log("reCAPTCHA verified")
+                captchaContainer.style.display = "none"
+            }
+        })
+
+        window.requestOTP = async function() {
+            const number = document.getElementById('number').value
+            const captchaVerify = window.recaptchaVerifier
+
+            try 
+            {
+                const confirmationResult = await signInWithPhoneNumber(auth, number, captchaVerify)
+                window.confirmationResult = confirmationResult
+                alert("OTP sent to " + number)
+            } 
+            catch (error) 
+            {
+                console.error(error)
+                alert(error.message)
+            }
+        }
+
+        window.verifyOTP = async function() {
+            const code = document.getElementById('otp').value
+
+            try
+            {
+                const result = await window.confirmationResult.confirm(code)
+                const user = result.user
+
+                alert("Phone Number Verified! User ID: " + user.uid)
+                window.location.href = "./home.html"
+            }
+            catch(error)
+            {
+                console.error(error)
+                alert("Invalid OTP, Please try again!")
+            }
+        }
+
+        document.getElementById('google-login').addEventListener('click', () => handleSocialLogin(googleProvider));
+        document.getElementById('facebook-login').addEventListener('click', () => handleSocialLogin(facebookProvider));
+
+        document.getElementById('email-login').addEventListener('submit', async(e) => {
+            e.preventDefault()
+
+            const email = document.getElementById('email').value
+            const password = document.getElementById('password').value
+            const msg = document.getElementById('message1')
+
+            if(!email)
+            {
+                msg.style.color = "red"
+                msg.textContent = "Email is required!"
+                setTimeout(() => {msg.textContent = ""}, 1000)
+                return
+            }
+
+            if(password.length < 6)
+            {
+                msg.style.color = "red"
+                msg.textContent = "Password must be atleast 6 characters!"
+                setTimeout(() => {msg.textContent = ""}, 1000)
+                return
+            }
+
+            try
+            {
+                await signInWithEmailAndPassword(auth, email, password)
+
+                msg.style.color = "green"
+                msg.textContent = "Login Successfull! Redirecting to Home Page..."
+
+                setTimeout(() => {
+                    window.location.href = "./home.html"
+                }, 1000)
+            }
+            catch(error)
+            {
+                msg.style.color = "red"
+                msg.textContent = error.message
+            }
+
+        })
+    </script>
+    
+</body>
+</html>
